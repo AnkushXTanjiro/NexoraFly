@@ -1,0 +1,6 @@
+{
+  "name": "Atelier — Editorial Build Showcase",
+  "description": "A clean, editorial portfolio showcase for presenting websites and apps up front with live previews and full owner freedom to add, edit, reorder, and remove builds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,299 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.size() <= 254
+        && request.auth.token.email == 'gamersbroarmysmp@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val.size() == 0 || val.matches('^https?://.+'));
+    }
+
+    function isValidContactUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val.size() == 0
+          || val.matches('^https?://.+')
+          || val.matches('^mailto:.+@.+'));
+    }
+
+    function isValidStringList(arr, maxItems, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0
+          || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxItemLen));
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprint: Build
+    // -------------------------------------------------------------------------
+    function isValidBuild(data) {
+      return data.keys().hasAll([
+          'title',
+          'tagline',
+          'description',
+          'category',
+          'liveUrl',
+          'repoUrl',
+          'coverImage',
+          'frameStyle',
+          'techStack',
+          'highlights',
+          'year',
+          'order',
+          'featured',
+          'pinnedHero',
+          'published',
+          'isStarter',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'tagline',
+          'description',
+          'category',
+          'liveUrl',
+          'repoUrl',
+          'coverImage',
+          'frameStyle',
+          'techStack',
+          'highlights',
+          'year',
+          'order',
+          'featured',
+          'pinnedHero',
+          'published',
+          'isStarter',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200
+        && data.description is string && data.description.size() <= 3000
+        && data.category is string && data.category in ['website', 'web-app', 'mobile-app', 'tool']
+        && isValidOptionalUrl(data.liveUrl, 500)
+        && isValidOptionalUrl(data.repoUrl, 500)
+        && data.coverImage is string && data.coverImage.size() <= 350000
+        && data.frameStyle is string && data.frameStyle in ['browser', 'mobile', 'editorial']
+        && isValidStringList(data.techStack, 12, 48)
+        && isValidStringList(data.highlights, 8, 180)
+        && data.year is string && data.year.size() == 4 && data.year.matches('^[0-9]{4}$')
+        && data.order is number && data.order >= 0 && data.order <= 100000
+        && data.featured is bool
+        && data.pinnedHero is bool
+        && data.published is bool
+        && data.isStarter is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprint: SiteProfile
+    // -------------------------------------------------------------------------
+    function isValidSiteProfile(data) {
+      return data.keys().hasAll([
+          'brandName',
+          'heroKicker',
+          'heroHeadline',
+          'heroSubheadline',
+          'aboutTitle',
+          'aboutBio',
+          'location',
+          'contactUrl',
+          'githubUrl',
+          'xUrl',
+          'linkedinUrl',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName',
+          'heroKicker',
+          'heroHeadline',
+          'heroSubheadline',
+          'aboutTitle',
+          'aboutBio',
+          'location',
+          'contactUrl',
+          'githubUrl',
+          'xUrl',
+          'linkedinUrl',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60
+        && data.heroKicker is string && data.heroKicker.size() <= 80
+        && data.heroHeadline is string && data.heroHeadline.size() >= 1 && data.heroHeadline.size() <= 160
+        && data.heroSubheadline is string && data.heroSubheadline.size() <= 500
+        && data.aboutTitle is string && data.aboutTitle.size() <= 120
+        && data.aboutBio is string && data.aboutBio.size() <= 2000
+        && data.location is string && data.location.size() <= 80
+        && isValidContactUrl(data.contactUrl, 300)
+        && isValidOptionalUrl(data.githubUrl, 300)
+        && isValidOptionalUrl(data.xUrl, 300)
+        && isValidOptionalUrl(data.linkedinUrl, 300)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprint: AdminMember
+    // -------------------------------------------------------------------------
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['role', 'createdAt'])
+        && data.keys().hasOnly(['role', 'createdAt'])
+        && data.role is string && data.role in ['owner', 'admin']
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /builds/{buildId}
+    // -------------------------------------------------------------------------
+    match /builds/{buildId} {
+      // Single-document read: public if published; admins can inspect drafts.
+      allow get: if isValidId(buildId)
+        && (existing().published == true || isAdmin());
+
+      // Query read: strictly enforces resource.data checks without get()/exists().
+      allow list: if resource.data.published == true
+        || isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.ownerId == request.auth.uid);
+
+      // Create: verified admin only, strict schema, ownerId & server timestamps.
+      allow create: if isVerifiedUser()
+        && isValidId(buildId)
+        && isValidBuild(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      // Update: validation helper first, immutable ownerId/createdAt, action-scoped keys.
+      allow update: if isVerifiedUser()
+        && isValidId(buildId)
+        && isValidBuild(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action 1: Full content edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'tagline', 'description', 'category', 'liveUrl', 'repoUrl',
+            'coverImage', 'frameStyle', 'techStack', 'highlights', 'year',
+            'order', 'featured', 'pinnedHero', 'published', 'isStarter', 'updatedAt'
+          ]) ||
+          // Action 2: Reorder rank update
+          incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']) ||
+          // Action 3: Visibility / Featured / Hero pin toggle
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'featured', 'pinnedHero', 'updatedAt'])
+        );
+
+      // Delete: verified admin only.
+      allow delete: if isVerifiedUser()
+        && isValidId(buildId)
+        && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /settings/{docId} (Singleton: /settings/profile)
+    // -------------------------------------------------------------------------
+    match /settings/{docId} {
+      allow get: if docId == 'profile';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && docId == 'profile'
+        && isValidSiteProfile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && docId == 'profile'
+        && isValidSiteProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'heroKicker', 'heroHeadline', 'heroSubheadline',
+          'aboutTitle', 'aboutBio', 'location', 'contactUrl',
+          'githubUrl', 'xUrl', 'linkedinUrl', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /admins/{userId}
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isVerifiedUser()
+        && isValidId(userId)
+        && (request.auth.uid == userId || isBootstrappedAdmin());
+
+      allow list: if false;
+
+      allow create: if isBootstrappedAdmin()
+        && isValidId(userId)
+        && isValidAdminMember(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+  }
+}

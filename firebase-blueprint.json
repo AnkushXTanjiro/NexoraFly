@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "Build": {
+      "title": "Build",
+      "description": "A website, web app, mobile app, or tool showcased in the portfolio catalog.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the website or application."
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Concise one-line summary shown on cards and hero spotlight."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Detailed editorial overview shown in the full showcase stage."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["website", "web-app", "mobile-app", "tool"],
+          "description": "Primary build classification for filtering."
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional live URL used for direct launch and interactive preview."
+        },
+        "repoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional source code or case-study repository URL."
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Cover artwork URL, generated local asset path, or compressed image data URI."
+        },
+        "frameStyle": {
+          "type": "string",
+          "enum": ["browser", "mobile", "editorial"],
+          "description": "Visual framing mode for presenting the build."
+        },
+        "techStack": {
+          "type": "array",
+          "description": "Bounded list (max 12) of technology names used in the build."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Bounded list (max 8) of key feature highlights."
+        },
+        "year": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$",
+          "description": "Four-digit release year."
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort rank controlling catalog display order."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the build receives expanded editorial bento prominence."
+        },
+        "pinnedHero": {
+          "type": "boolean",
+          "description": "Whether the build is pinned as the front-and-center Hero Spotlight."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "True when publicly visible to visitors; false for owner-only drafts."
+        },
+        "isStarter": {
+          "type": "boolean",
+          "description": "Marks initial starter sample builds for optional one-click cleanup."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated owner who created the record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on document creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every mutation."
+        }
+      },
+      "required": [
+        "title",
+        "tagline",
+        "description",
+        "category",
+        "liveUrl",
+        "repoUrl",
+        "coverImage",
+        "frameStyle",
+        "techStack",
+        "highlights",
+        "year",
+        "order",
+        "featured",
+        "pinnedHero",
+        "published",
+        "isStarter",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteProfile": {
+      "title": "SiteProfile",
+      "description": "Publicly visible portfolio identity, editorial copy, and social links managed by the owner.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Single-line wordmark displayed in the header and footer."
+        },
+        "heroKicker": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Quiet introductory kicker line above the hero headline."
+        },
+        "heroHeadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Primary editorial hero statement."
+        },
+        "heroSubheadline": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Concise supporting paragraph in the hero section."
+        },
+        "aboutTitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Heading for the creator practice section."
+        },
+        "aboutBio": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Editorial bio describing build philosophy and capabilities."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional city or region label."
+        },
+        "contactUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://.+|mailto:.+@.+)$",
+          "description": "Public contact link or mailto address for visitor inquiries."
+        },
+        "githubUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional GitHub profile link."
+        },
+        "xUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional X / Twitter profile link."
+        },
+        "linkedinUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional LinkedIn profile link."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified owner who initialized the profile."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile edit."
+        }
+      },
+      "required": [
+        "brandName",
+        "heroKicker",
+        "heroHeadline",
+        "heroSubheadline",
+        "aboutTitle",
+        "aboutBio",
+        "location",
+        "contactUrl",
+        "githubUrl",
+        "xUrl",
+        "linkedinUrl",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Trusted owner/admin registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "description": "Administrative role level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was granted."
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/builds/{buildId}": {
+      "schema": { "$ref": "#/entities/Build" },
+      "description": "Portfolio catalog of websites, web apps, mobile apps, and tools. Published entries are publicly readable; all mutations require verified owner/admin authentication."
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/SiteProfile" },
+      "description": "Singleton site profile document at /settings/profile containing public brand identity and editorial copy."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Restricted RBAC directory of authorized site administrators. Never publicly readable or self-assignable."
+    }
+  }
+}
