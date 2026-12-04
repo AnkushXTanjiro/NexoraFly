@@ -26,6 +26,7 @@ import {
   OperationType,
 } from '../lib/firebase';
 import {
+  checkSupabaseGoogleOAuthStatus,
   isMissingTableError,
   isSupabaseConfigured,
   mapBuildToSupabaseRow,
@@ -34,6 +35,7 @@ import {
   supabase,
   SupabaseBuildRow,
   SupabaseProfileRow,
+  supabaseUrl,
 } from '../lib/supabase';
 import { DEFAULT_SITE_PROFILE, STARTER_BUILDS } from '../data/starterData';
 import {
@@ -70,6 +72,7 @@ interface CatalogContextValue {
   showToast: (message: string) => void;
   signInWithGoogle: () => Promise<void>;
   signInWithSupabaseEmail: (email: string, password: string) => Promise<void>;
+  signUpWithSupabaseEmail: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
   createBuild: (input: BuildDraftInput) => Promise<BuildItem>;
   updateBuild: (id: string, input: BuildDraftInput) => Promise<void>;
@@ -128,6 +131,24 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (backendMode === 'supabase' && supabase) {
       let active = true;
+
+      // Surface any OAuth error returned in the URL query or hash cleanly
+      if (typeof window !== 'undefined') {
+        const queryParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(
+          window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
+        );
+        const oauthErr =
+          queryParams.get('error_description') ||
+          hashParams.get('error_description') ||
+          queryParams.get('error') ||
+          hashParams.get('error');
+        if (oauthErr) {
+          showToast(`Sign-in error: ${oauthErr.replace(/\+/g, ' ')}`);
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+      }
+
       supabase.auth.getSession().then(({ data }) => {
         if (!active) return;
         const supaUser = data.session?.user;
@@ -360,11 +381,32 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // ---------------------------------------------------------------------------
   const signInWithGoogle = useCallback(async () => {
     if (backendMode === 'supabase' && supabase) {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const check = await checkSupabaseGoogleOAuthStatus();
+      if (!check.ok) {
+        throw new Error(check.errorMessage || 'Could not reach Supabase Auth.');
+      }
+      if (!check.googleEnabled) {
+        throw new Error(
+          'Google sign-in is not enabled in your Supabase project yet. Enable Google under Supabase Dashboard → Authentication → Providers → Google, or sign up with Email & Password above.'
+        );
+      }
+
+      const redirectUrl = `${window.location.origin}/`;
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin },
+        options: {
+          redirectTo: redirectUrl,
+          skipBrowserRedirect: true,
+        },
       });
       if (error) throw new Error(error.message);
+      if (!data?.url || !data.url.startsWith(`${supabaseUrl}/auth/v1/authorize`)) {
+        throw new Error(
+          'Supabase returned an unexpected OAuth URL. Verify VITE_SUPABASE_URL is set to https://<project-ref>.supabase.co.'
+        );
+      }
+
+      window.location.assign(data.url);
       return;
     }
 
@@ -379,6 +421,29 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (error) throw new Error(error.message);
       await fetchSupabaseData();
       showToast('Signed in to Supabase.');
+    },
+    [fetchSupabaseData, showToast]
+  );
+
+  const signUpWithSupabaseEmail = useCallback(
+    async (email: string, password: string): Promise<{ needsConfirmation: boolean }> => {
+      if (!supabase) throw new Error('Supabase is not configured.');
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+        },
+      });
+      if (error) throw new Error(error.message);
+      const needsConfirmation = !data.session;
+      if (!needsConfirmation) {
+        await fetchSupabaseData();
+        showToast('Owner account created and signed in.');
+      } else {
+        showToast('Check your email to confirm your Supabase account.');
+      }
+      return { needsConfirmation };
     },
     [fetchSupabaseData, showToast]
   );
@@ -1045,6 +1110,7 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast,
     signInWithGoogle,
     signInWithSupabaseEmail,
+    signUpWithSupabaseEmail,
     signOut,
     createBuild,
     updateBuild,

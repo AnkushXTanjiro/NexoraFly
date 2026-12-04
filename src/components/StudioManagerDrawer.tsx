@@ -52,6 +52,7 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
     showToast,
     signInWithGoogle,
     signInWithSupabaseEmail,
+    signUpWithSupabaseEmail,
     signOut,
     createBuild,
     updateBuild,
@@ -74,8 +75,11 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
   const [signingIn, setSigningIn] = useState(false);
 
   // Supabase Email Auth fields (only displayed when connected to Supabase)
+  const [supaAuthMode, setSupaAuthMode] = useState<'signin' | 'signup'>('signin');
   const [supaEmail, setSupaEmail] = useState(OWNER_EMAIL);
   const [supaPassword, setSupaPassword] = useState('');
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [copiedOrigin, setCopiedOrigin] = useState(false);
 
   // Profile form state
   const [profileForm, setProfileForm] = useState<SiteProfile>(profile);
@@ -115,6 +119,7 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
+    setAuthNotice(null);
     setSigningIn(true);
     try {
       await signInWithGoogle();
@@ -125,16 +130,38 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
     }
   };
 
-  const handleSupabaseEmailSignIn = async (e: React.FormEvent) => {
+  const handleSupabaseEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthNotice(null);
     setSigningIn(true);
     try {
-      await signInWithSupabaseEmail(supaEmail.trim(), supaPassword);
+      if (supaAuthMode === 'signup') {
+        const { needsConfirmation } = await signUpWithSupabaseEmail(supaEmail.trim(), supaPassword);
+        if (needsConfirmation) {
+          setAuthNotice(
+            `Confirmation email sent to ${supaEmail.trim()}. Click the link in your inbox, then sign in.`
+          );
+          setSupaAuthMode('signin');
+        }
+      } else {
+        await signInWithSupabaseEmail(supaEmail.trim(), supaPassword);
+      }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
+      setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setSigningIn(false);
+    }
+  };
+
+  const handleCopyRedirectUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/`);
+      setCopiedOrigin(true);
+      showToast('Site URL copied. Paste it in Supabase Authentication → URL Configuration.');
+      window.setTimeout(() => setCopiedOrigin(false), 2500);
+    } catch {
+      showToast(`Copy manually: ${window.location.origin}/`);
     }
   };
 
@@ -328,9 +355,30 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
                 </div>
               )}
 
+              {authNotice && (
+                <div className="p-3.5 bg-[#F6F6F6] border border-[#E5E5E5] rounded-none text-xs text-[#111111] leading-relaxed">
+                  {authNotice}
+                </div>
+              )}
+
               {authError && (
-                <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-none text-sm text-[#B91C1C]">
-                  {authError}
+                <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-none text-xs text-[#B91C1C] leading-relaxed space-y-2.5">
+                  <p>{authError}</p>
+                  {backendMode === 'supabase' && (
+                    <div className="pt-2 border-t border-[#FECACA]/70 flex flex-wrap items-center justify-between gap-2 text-[#7F1D1D]">
+                      <span className="font-mono text-[11px] truncate max-w-[260px]">
+                        Site URL: {typeof window !== 'undefined' ? `${window.location.origin}/` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyRedirectUrl}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] font-medium bg-white border border-[#FECACA] hover:border-[#991B1B] text-[#991B1B]"
+                      >
+                        {copiedOrigin ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedOrigin ? 'Copied' : 'Copy Site URL'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -338,7 +386,38 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
 
               {backendMode === 'supabase' ? (
                 <div className="space-y-4">
-                  <form onSubmit={handleSupabaseEmailSignIn} className="space-y-3">
+                  <div className="inline-flex items-center p-0.5 bg-[#F6F6F6] border border-[#E5E5E5] w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSupaAuthMode('signin');
+                        setAuthError(null);
+                      }}
+                      className={`flex-1 py-2 text-[11px] uppercase tracking-[0.14em] font-medium transition-colors ${
+                        supaAuthMode === 'signin'
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#666666] hover:text-[#111111]'
+                      }`}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSupaAuthMode('signup');
+                        setAuthError(null);
+                      }}
+                      className={`flex-1 py-2 text-[11px] uppercase tracking-[0.14em] font-medium transition-colors ${
+                        supaAuthMode === 'signup'
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#666666] hover:text-[#111111]'
+                      }`}
+                    >
+                      Create Account
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSupabaseEmailAuth} className="space-y-3">
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-[#111111]">Owner Email</label>
                       <input
@@ -354,9 +433,14 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
                       <input
                         type="password"
                         required
+                        minLength={6}
                         value={supaPassword}
                         onChange={(e) => setSupaPassword(e.target.value)}
-                        placeholder="Supabase account password"
+                        placeholder={
+                          supaAuthMode === 'signup'
+                            ? 'Choose a password (min 6 characters)'
+                            : 'Supabase account password'
+                        }
                         className="w-full px-3.5 py-2.5 text-sm border border-[#E5E5E5] rounded-none focus:outline-none focus:border-[#111111]"
                       />
                     </div>
@@ -365,7 +449,13 @@ export const StudioManagerDrawer: React.FC<StudioManagerDrawerProps> = ({
                       disabled={signingIn}
                       className="w-full px-4 py-3 text-[11px] uppercase tracking-[0.16em] font-medium text-white bg-[#111111] hover:bg-[#55557A] disabled:opacity-60 rounded-none transition-colors"
                     >
-                      {signingIn ? 'Signing in...' : 'Sign In with Email'}
+                      {signingIn
+                        ? supaAuthMode === 'signup'
+                          ? 'Creating account...'
+                          : 'Signing in...'
+                        : supaAuthMode === 'signup'
+                          ? 'Create Owner Account'
+                          : 'Sign In with Email'}
                     </button>
                   </form>
 

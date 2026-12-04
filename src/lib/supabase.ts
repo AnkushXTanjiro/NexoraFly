@@ -1,7 +1,20 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BuildItem, SiteProfile } from '../types/build';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
+function normalizeSupabaseOrigin(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return new URL(withProtocol).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, '');
+  }
+}
+
+export const supabaseUrl = normalizeSupabaseOrigin(
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) || ''
+);
 const supabaseAnonKey =
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
 
@@ -12,9 +25,53 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
+        detectSessionInUrl: true,
       },
     })
   : null;
+
+export interface SupabaseAuthSettingsCheck {
+  ok: boolean;
+  googleEnabled: boolean;
+  errorMessage?: string;
+}
+
+export async function checkSupabaseGoogleOAuthStatus(): Promise<SupabaseAuthSettingsCheck> {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return {
+      ok: false,
+      googleEnabled: false,
+      errorMessage: 'Supabase URL or Anon Key is missing in environment variables.',
+    };
+  }
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+      method: 'GET',
+      headers: {
+        apikey: supabaseAnonKey,
+      },
+    });
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => '');
+      return {
+        ok: false,
+        googleEnabled: false,
+        errorMessage:
+          res.status === 401 || bodyText.toLowerCase().includes('api key')
+            ? 'Your VITE_SUPABASE_ANON_KEY was rejected by Supabase. Double-check the anon/publishable key in your environment variables.'
+            : `Supabase Auth returned status ${res.status}. Verify VITE_SUPABASE_URL is set to https://<project-ref>.supabase.co.`,
+      };
+    }
+    const data = (await res.json()) as { external?: { google?: boolean } };
+    return {
+      ok: true,
+      googleEnabled: Boolean(data?.external?.google),
+    };
+  } catch {
+    // If CORS or network prevents pre-check, allow normal OAuth attempt
+    return { ok: true, googleEnabled: true };
+  }
+}
 
 export interface SupabaseBuildRow {
   id: string;
